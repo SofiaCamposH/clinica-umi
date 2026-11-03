@@ -28,7 +28,8 @@ export default async function PerfilPage() {
       </div>
       
       <div className="max-w-3xl">
-        <PerfilForm perfilActual={perfil} emailAuth={user.email} />
+        {/* Le agregamos el || "" para asegurar que siempre sea un string válido */}
+        <PerfilForm perfilActual={perfil} emailAuth={user.email || ""} />
       </div>
     </div>
   );
