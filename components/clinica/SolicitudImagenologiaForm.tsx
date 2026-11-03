@@ -330,14 +330,27 @@ export function SolicitudImagenologiaForm({ pacientes, fisioActual, folio }: { p
           </div>
 
           <div className="mt-16 pt-8 border-t-2 border-dashed border-zinc-200 flex justify-between items-end">
+            
             <div className="text-center w-64">
-              <div className="border-b border-zinc-400 pb-2 mb-2 h-16 flex items-end justify-center relative">
-                {isGuardado && (
-                  <div className="absolute inset-0 flex items-center justify-center opacity-20">
-                    <CheckCircle2 className="h-12 w-12 text-umi-blue" />
-                  </div>
+              <div className="border-b border-zinc-400 pb-2 mb-2 h-20 flex items-center justify-center relative">
+                {isGuardado ? (
+                  fisioActual?.firma_digital ? (
+                    <img 
+                      src={fisioActual.firma_digital} 
+                      alt="Firma del Fisioterapeuta" 
+                      className="max-h-full max-w-full object-contain mix-blend-multiply" 
+                    />
+                  ) : (
+                    <>
+                      <div className="absolute inset-0 flex items-center justify-center opacity-20">
+                        <CheckCircle2 className="h-12 w-12 text-umi-blue" />
+                      </div>
+                      <span className="font-bold text-umi-blue text-sm relative z-10 mt-auto">{fisioActual?.nombre_completo}</span>
+                    </>
+                  )
+                ) : (
+                  <span className="text-zinc-300 italic text-xs">Esperando firma digital...</span>
                 )}
-                <span className="font-bold text-umi-blue text-sm relative z-10">{fisioActual?.nombre_completo}</span>
               </div>
               <p className="text-[10px] text-zinc-500 font-bold">Fisioterapeuta Tratante</p>
               <p className="text-[10px] text-zinc-400">Cédula Prof: {fisioActual?.cedula || "N/A"}</p>

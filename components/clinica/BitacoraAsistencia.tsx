@@ -24,7 +24,7 @@ export function BitacoraAsistencia({ pacientes, fisioActual }: { pacientes: any[
 
   const [nuevaFecha, setNuevaFecha] = useState(new Date().toISOString().split('T')[0]);
   const [nuevaTerapia, setNuevaTerapia] = useState("");
-  const [aseguradora, setAseguradora] = useState(""); // NUEVO CAMPO ASEGURADORA
+  const [aseguradora, setAseguradora] = useState(""); 
 
   const [modalFirma, setModalFirma] = useState<{ tipo: 'paciente' | 'fisio', sesionId: string } | null>(null);
   const [pin, setPin] = useState("");
@@ -314,10 +314,16 @@ export function BitacoraAsistencia({ pacientes, fisioActual }: { pacientes: any[
                         </td>
                         <td className="py-2 px-2 text-center align-middle h-16 border border-zinc-400">
                           {sesion.sello_fisio ? (
-                            <div className="flex flex-col items-center justify-center">
-                              <CheckCircle2 className="h-5 w-5 text-umi-blue opacity-50 mb-1 print:opacity-100" />
-                              <span className="text-[8px] font-bold text-umi-blue leading-tight">{sesion.sello_fisio}</span>
-                            </div>
+                            fisioActual?.firma_digital ? (
+                              <div className="relative w-full h-12 flex justify-center items-center">
+                                <img src={fisioActual.firma_digital} alt="Firma Fisio" className="max-h-full object-contain mix-blend-multiply opacity-90" />
+                              </div>
+                            ) : (
+                              <div className="flex flex-col items-center justify-center">
+                                <CheckCircle2 className="h-5 w-5 text-umi-blue opacity-50 mb-1 print:opacity-100" />
+                                <span className="text-[8px] font-bold text-umi-blue leading-tight">{sesion.sello_fisio}</span>
+                              </div>
+                            )
                           ) : (
                             <Button variant="outline" size="sm" onClick={() => setModalFirma({tipo: 'fisio', sesionId: sesion.id})} className="text-[10px] h-7 text-umi-blue border-umi-blue/30 hover:bg-blue-50 print:hidden mx-auto flex">
                               <Lock className="h-3 w-3 mr-1" /> Sellar
@@ -348,7 +354,14 @@ export function BitacoraAsistencia({ pacientes, fisioActual }: { pacientes: any[
 
             {/* Footer Fijo */}
             <div className="absolute bottom-12 left-0 w-full text-center mt-12">
-              <p className="font-bold text-xs text-zinc-800">Fisioterapeuta Titular: {fisioActual?.nombre_completo || "_____________________________"}</p>
+              <div className="flex justify-center mb-1">
+                {fisioActual?.firma_digital ? (
+                  <img src={fisioActual.firma_digital} alt="Firma Fisioterapeuta" className="h-16 object-contain mix-blend-multiply opacity-90 border-b border-zinc-800 pb-1 px-8" />
+                ) : (
+                  <div className="h-16 border-b border-zinc-800 w-64 mb-1 mx-auto"></div>
+                )}
+              </div>
+              <p className="font-bold text-xs text-zinc-800 uppercase">Fisioterapeuta Titular: {fisioActual?.nombre_completo || "_____________________________"}</p>
               <p className="text-[10px] text-zinc-500 mt-1">Cédula Profesional: {fisioActual?.cedula || "N/A"}</p>
               <p className="text-[8px] text-zinc-400 mt-1 tracking-widest uppercase">DOCUMENTO MÉDICO DE CONTROL INTERNO Y SEGUIMIENTO TERAPÉUTICO.</p>
             </div>
