@@ -43,9 +43,26 @@ export function HistoriaClinicaForm({ paciente, fisioActual, folioSugerido }: { 
     const hoy = new Date().toLocaleDateString('es-MX', { year: 'numeric', month: '2-digit', day: '2-digit' });
     setFechaHoy(hoy);
     
-    // REGRESAMOS AL FORMATO ORDENADO Y CONSECUTIVO (Ej. PAC-0001)
+    // OBTENER EL FOLIO CONSECUTIVO REAL AL CARGAR LA PANTALLA
     if (!paciente?.folio || paciente.folio.includes("generará")) {
-      setFolioAuto(folioSugerido || "PAC-0001"); 
+      const obtenerFolioVisual = async () => {
+        const { data } = await supabase
+          .from('pacientes')
+          .select('folio')
+          .order('folio', { ascending: false })
+          .limit(1);
+
+        if (data && data.length > 0 && data[0].folio) {
+          const numeroStr = data[0].folio.replace(/\D/g, "");
+          if (numeroStr) {
+            const sigNum = parseInt(numeroStr, 10) + 1;
+            setFolioAuto(`PAC-${sigNum.toString().padStart(4, '0')}`);
+            return;
+          }
+        }
+        setFolioAuto("PAC-0001");
+      };
+      obtenerFolioVisual();
     } else {
       setFolioAuto(paciente.folio);
     }
@@ -57,7 +74,7 @@ export function HistoriaClinicaForm({ paciente, fisioActual, folioSugerido }: { 
       setIsGuardado(true);
       setFisioFirmado(true); 
     }
-  }, [paciente, hc, folioSugerido]);
+  }, [paciente]); // Dependencia simplificada
 
   const agregarAhf = () => { if(ahfSelect) { setAhfItems([...ahfItems, {nombre: ahfSelect, valor: ""}]); setAhfSelect(""); } };
   const updateAhf = (nombre: string, valor: string) => setAhfItems(ahfItems.map(x => x.nombre === nombre ? {...x, valor} : x));
@@ -114,7 +131,7 @@ export function HistoriaClinicaForm({ paciente, fisioActual, folioSugerido }: { 
       else setIsGuardado(true);
     } else {
       
-      // LA MAGIA PARA EVITAR ERRORES: Calcular el folio real consecutivo justo antes de insertar
+      // DOBLE SEGURIDAD: Volver a calcular al momento de guardar (evita choques si 2 fisios guardan al mismo tiempo)
       const { data: maxFolioData } = await supabase
         .from('pacientes')
         .select('folio')
@@ -143,7 +160,7 @@ export function HistoriaClinicaForm({ paciente, fisioActual, folioSugerido }: { 
       
       if (error) alert("Error al guardar: " + error.message);
       else {
-        setFolioAuto(folioSeguro); // Actualiza la pantalla para mostrar el folio con el que se guardó realmente
+        setFolioAuto(folioSeguro);
         setIsGuardado(true);
       }
     }
