@@ -45,7 +45,12 @@ export function HistoriaClinicaForm({ paciente, fisioActual, folioSugerido }: { 
     setFechaHoy(hoy);
     
     if (!paciente?.folio || paciente.folio.includes("generará")) {
-      setFolioAuto(folioSugerido || "PAC-0001");
+      // GENERAMOS EL FOLIO ÚNICO VISUALMENTE DESDE QUE CARGA LA PANTALLA
+      const fechaInsert = new Date();
+      const añoInsert = fechaInsert.getFullYear().toString().slice(-2);
+      const mesInsert = (fechaInsert.getMonth() + 1).toString().padStart(2, '0');
+      const aleatorioInsert = Math.floor(Math.random() * 1000).toString().padStart(3, '0');
+      setFolioAuto(`PAC-${añoInsert}${mesInsert}-${aleatorioInsert}`);
     } else {
       setFolioAuto(paciente.folio);
     }
@@ -58,7 +63,7 @@ export function HistoriaClinicaForm({ paciente, fisioActual, folioSugerido }: { 
       setIsGuardado(true);
       setFisioFirmado(true); // Mostramos el sello de quien lo guardó
     }
-  }, [paciente, folioSugerido]);
+  }, [paciente, hc]);
 
   const agregarAhf = () => { if(ahfSelect) { setAhfItems([...ahfItems, {nombre: ahfSelect, valor: ""}]); setAhfSelect(""); } };
   const updateAhf = (nombre: string, valor: string) => setAhfItems(ahfItems.map(x => x.nombre === nombre ? {...x, valor} : x));
@@ -110,20 +115,12 @@ export function HistoriaClinicaForm({ paciente, fisioActual, folioSugerido }: { 
     };
 
     if (paciente && paciente.id) {
-      // Actualizar paciente existente
       const { error } = await supabase.from('pacientes').update({ historia_clinica: historiaJson }).eq('id', paciente.id);
       if (error) alert("Error al guardar: " + error.message);
       else setIsGuardado(true);
     } else {
-      // Insertar nuevo paciente con folio único garantizado
-      const fechaInsert = new Date();
-      const añoInsert = fechaInsert.getFullYear().toString().slice(-2);
-      const mesInsert = (fechaInsert.getMonth() + 1).toString().padStart(2, '0');
-      const aleatorioInsert = Math.floor(Math.random() * 1000).toString().padStart(3, '0');
-      const folioGarantizado = `PAC-${añoInsert}${mesInsert}-${aleatorioInsert}`;
-
       const { error } = await supabase.from('pacientes').insert([{
-        folio: folioGarantizado,
+        folio: folioAuto, // Usamos el folio único que ya se está mostrando en pantalla
         nombre_completo: data.nombre_completo,
         edad: parseInt(data.edad as string) || 0,
         genero: data.genero,
@@ -132,10 +129,7 @@ export function HistoriaClinicaForm({ paciente, fisioActual, folioSugerido }: { 
         historia_clinica: historiaJson
       }]);
       if (error) alert("Error al guardar: " + error.message);
-      else {
-        setFolioAuto(folioGarantizado);
-        setIsGuardado(true);
-      }
+      else setIsGuardado(true);
     }
     setIsGuardando(false);
   };
@@ -387,6 +381,10 @@ export function HistoriaClinicaForm({ paciente, fisioActual, folioSugerido }: { 
             </Label>
             {fisioFirmado ? (
               <div className="w-full max-w-[300px] bg-indigo-50/50 rounded-md flex flex-col items-center justify-center p-4 border border-indigo-100 h-24 print:bg-transparent print:border-none print:h-auto">
+                {/* INYECTANDO LA FIRMA DEL PERFIL (si el autor es el fisioterapeuta actual) */}
+                {(hc.elaborado_por === fisioActual?.nombre_completo || !hc.elaborado_por) && fisioActual?.firma_digital ? (
+                  <img src={fisioActual.firma_digital} alt="Firma Fisio" className="max-h-12 object-contain mix-blend-multiply opacity-90 mb-1" />
+                ) : null}
                 <span className="font-bold text-umi-blue text-sm print:text-xs">{hc.elaborado_por || fisioActual?.nombre_completo || "Fisioterapeuta"}</span>
                 <span className="text-xs text-zinc-500 print:text-[10px]">Cédula Prof: {hc.cedula_responsable || fisioActual?.cedula || "N/A"}</span>
                 <div className="flex items-center gap-1 text-[10px] text-green-600 mt-2 print:hidden">
