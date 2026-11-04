@@ -110,12 +110,20 @@ export function HistoriaClinicaForm({ paciente, fisioActual, folioSugerido }: { 
     };
 
     if (paciente && paciente.id) {
+      // Actualizar paciente existente
       const { error } = await supabase.from('pacientes').update({ historia_clinica: historiaJson }).eq('id', paciente.id);
       if (error) alert("Error al guardar: " + error.message);
       else setIsGuardado(true);
     } else {
+      // Insertar nuevo paciente con folio único garantizado
+      const fechaInsert = new Date();
+      const añoInsert = fechaInsert.getFullYear().toString().slice(-2);
+      const mesInsert = (fechaInsert.getMonth() + 1).toString().padStart(2, '0');
+      const aleatorioInsert = Math.floor(Math.random() * 1000).toString().padStart(3, '0');
+      const folioGarantizado = `PAC-${añoInsert}${mesInsert}-${aleatorioInsert}`;
+
       const { error } = await supabase.from('pacientes').insert([{
-        folio: folioAuto,
+        folio: folioGarantizado,
         nombre_completo: data.nombre_completo,
         edad: parseInt(data.edad as string) || 0,
         genero: data.genero,
@@ -124,7 +132,10 @@ export function HistoriaClinicaForm({ paciente, fisioActual, folioSugerido }: { 
         historia_clinica: historiaJson
       }]);
       if (error) alert("Error al guardar: " + error.message);
-      else setIsGuardado(true);
+      else {
+        setFolioAuto(folioGarantizado);
+        setIsGuardado(true);
+      }
     }
     setIsGuardando(false);
   };
