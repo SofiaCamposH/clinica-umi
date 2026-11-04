@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react"; // <-- Agregamos useEffect
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Lock, Mail, KeyRound, Eraser, Loader2, Eye, EyeOff } from "lucide-react";
@@ -23,7 +23,7 @@ export default function LoginPage() {
   // Estados del formulario
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState(""); // NUEVO ESTADO
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [nombre, setNombre] = useState("");
   const [rol, setRol] = useState("Servicio Social");
   const [cedula, setCedula] = useState("");
@@ -33,6 +33,28 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [showPin, setShowPin] = useState(false);
+
+  // ==========================================
+  // EL DETECTOR DE RECUPERACIÓN DE CONTRASEÑA
+  // ==========================================
+  useEffect(() => {
+    // 1. Escucha si Supabase detecta un evento de recuperación en segundo plano
+    const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "PASSWORD_RECOVERY") {
+        router.push("/actualizar-password");
+      }
+    });
+
+    // 2. Plan B: Si la URL trae el fragmento de recuperación, te enviamos a la pantalla correcta
+    if (window.location.hash.includes("type=recovery")) {
+      router.push("/actualizar-password");
+    }
+
+    return () => {
+      authListener.subscription.unsubscribe();
+    };
+  }, [router, supabase]);
+  // ==========================================
 
   const handleLimpiarFirma = () => sigPadFisio.current?.clear();
 
