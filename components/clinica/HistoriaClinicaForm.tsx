@@ -37,33 +37,27 @@ export function HistoriaClinicaForm({ paciente, fisioActual, folioSugerido }: { 
   const [appSelect, setAppSelect] = useState("");
   const [escalaSelect, setEscalaSelect] = useState("");
 
-  // EXTRAEMOS LA HISTORIA CLÍNICA GUARDADA (Si existe)
   const hc = paciente?.historia_clinica || {};
 
   useEffect(() => {
     const hoy = new Date().toLocaleDateString('es-MX', { year: 'numeric', month: '2-digit', day: '2-digit' });
     setFechaHoy(hoy);
     
+    // REGRESAMOS AL FORMATO ORDENADO Y CONSECUTIVO (Ej. PAC-0001)
     if (!paciente?.folio || paciente.folio.includes("generará")) {
-      // GENERAMOS EL FOLIO ÚNICO VISUALMENTE DESDE QUE CARGA LA PANTALLA
-      const fechaInsert = new Date();
-      const añoInsert = fechaInsert.getFullYear().toString().slice(-2);
-      const mesInsert = (fechaInsert.getMonth() + 1).toString().padStart(2, '0');
-      const aleatorioInsert = Math.floor(Math.random() * 1000).toString().padStart(3, '0');
-      setFolioAuto(`PAC-${añoInsert}${mesInsert}-${aleatorioInsert}`);
+      setFolioAuto(folioSugerido || "PAC-0001"); 
     } else {
       setFolioAuto(paciente.folio);
     }
 
-    // SI EL PACIENTE YA TIENE HISTORIA, CARGAMOS TODO Y BLOQUEAMOS EL FORMULARIO
     if (paciente?.historia_clinica) {
       setAhfItems(hc.antecedentes_familiares || []);
       setAppItems(hc.antecedentes_personales || []);
       setEscalaItems(hc.escalas_aplicadas || []);
       setIsGuardado(true);
-      setFisioFirmado(true); // Mostramos el sello de quien lo guardó
+      setFisioFirmado(true); 
     }
-  }, [paciente, hc]);
+  }, [paciente, hc, folioSugerido]);
 
   const agregarAhf = () => { if(ahfSelect) { setAhfItems([...ahfItems, {nombre: ahfSelect, valor: ""}]); setAhfSelect(""); } };
   const updateAhf = (nombre: string, valor: string) => setAhfItems(ahfItems.map(x => x.nombre === nombre ? {...x, valor} : x));
@@ -119,8 +113,26 @@ export function HistoriaClinicaForm({ paciente, fisioActual, folioSugerido }: { 
       if (error) alert("Error al guardar: " + error.message);
       else setIsGuardado(true);
     } else {
+      
+      // LA MAGIA PARA EVITAR ERRORES: Calcular el folio real consecutivo justo antes de insertar
+      const { data: maxFolioData } = await supabase
+        .from('pacientes')
+        .select('folio')
+        .order('folio', { ascending: false })
+        .limit(1);
+
+      let folioSeguro = folioAuto;
+      if (maxFolioData && maxFolioData.length > 0 && maxFolioData[0].folio) {
+        const ultimoFolio = maxFolioData[0].folio; 
+        const numeroStr = ultimoFolio.replace(/\D/g, ""); 
+        if (numeroStr) {
+          const sigNum = parseInt(numeroStr, 10) + 1;
+          folioSeguro = `PAC-${sigNum.toString().padStart(4, '0')}`;
+        }
+      }
+
       const { error } = await supabase.from('pacientes').insert([{
-        folio: folioAuto, // Usamos el folio único que ya se está mostrando en pantalla
+        folio: folioSeguro,
         nombre_completo: data.nombre_completo,
         edad: parseInt(data.edad as string) || 0,
         genero: data.genero,
@@ -128,8 +140,12 @@ export function HistoriaClinicaForm({ paciente, fisioActual, folioSugerido }: { 
         estatus_clinico: 'En valoración',
         historia_clinica: historiaJson
       }]);
+      
       if (error) alert("Error al guardar: " + error.message);
-      else setIsGuardado(true);
+      else {
+        setFolioAuto(folioSeguro); // Actualiza la pantalla para mostrar el folio con el que se guardó realmente
+        setIsGuardado(true);
+      }
     }
     setIsGuardando(false);
   };
@@ -381,7 +397,6 @@ export function HistoriaClinicaForm({ paciente, fisioActual, folioSugerido }: { 
             </Label>
             {fisioFirmado ? (
               <div className="w-full max-w-[300px] bg-indigo-50/50 rounded-md flex flex-col items-center justify-center p-4 border border-indigo-100 h-24 print:bg-transparent print:border-none print:h-auto">
-                {/* INYECTANDO LA FIRMA DEL PERFIL (si el autor es el fisioterapeuta actual) */}
                 {(hc.elaborado_por === fisioActual?.nombre_completo || !hc.elaborado_por) && fisioActual?.firma_digital ? (
                   <img src={fisioActual.firma_digital} alt="Firma Fisio" className="max-h-12 object-contain mix-blend-multiply opacity-90 mb-1" />
                 ) : null}
