@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, useEffect } from "react";
-import { Save, Eraser, Printer, Lock, CheckCircle2, Plus, X, Loader2, Edit } from "lucide-react";
+import { Save, Eraser, Printer, Lock, CheckCircle2, Plus, X, Loader2, Edit, Camera } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -19,6 +19,7 @@ type ItemDinamico = { nombre: string; valor: string };
 export function HistoriaClinicaForm({ paciente, fisioActual, folioSugerido }: { paciente: any; fisioActual: any; folioSugerido?: string }) {
   const supabase = createClient();
   const sigPadPaciente = useRef<any>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const limpiarFirmaPaciente = () => sigPadPaciente.current?.clear();
 
   const [fechaHoy, setFechaHoy] = useState("");
@@ -30,12 +31,17 @@ export function HistoriaClinicaForm({ paciente, fisioActual, folioSugerido }: { 
   const [isGuardando, setIsGuardando] = useState(false);
   const [isGuardado, setIsGuardado] = useState(false);
 
+  const [fotoPaciente, setFotoPaciente] = useState<string>("");
+
   const [ahfItems, setAhfItems] = useState<ItemDinamico[]>([]);
   const [appItems, setAppItems] = useState<ItemDinamico[]>([]);
   const [escalaItems, setEscalaItems] = useState<ItemDinamico[]>([]);
   const [ahfSelect, setAhfSelect] = useState("");
   const [appSelect, setAppSelect] = useState("");
   const [escalaSelect, setEscalaSelect] = useState("");
+  const [ahfOtro, setAhfOtro] = useState("");
+  const [appOtro, setAppOtro] = useState("");
+  const [escalaOtro, setEscalaOtro] = useState("");
 
   const hc = paciente?.historia_clinica || {};
 
@@ -71,22 +77,77 @@ export function HistoriaClinicaForm({ paciente, fisioActual, folioSugerido }: { 
       setAhfItems(hc.antecedentes_familiares || []);
       setAppItems(hc.antecedentes_personales || []);
       setEscalaItems(hc.escalas_aplicadas || []);
+      setFotoPaciente(hc.foto_paciente || "");
       setIsGuardado(true);
       setFisioFirmado(true); 
     }
   }, [paciente]); // Dependencia simplificada
 
-  const agregarAhf = () => { if(ahfSelect) { setAhfItems([...ahfItems, {nombre: ahfSelect, valor: ""}]); setAhfSelect(""); } };
+  const handleFotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const img = new window.Image();
+      img.onload = () => {
+        const canvas = document.createElement("canvas");
+        const maxDim = 300;
+        let { width, height } = img;
+        if (width > height) {
+          if (width > maxDim) {
+            height = Math.round((height * maxDim) / width);
+            width = maxDim;
+          }
+        } else {
+          if (height > maxDim) {
+            width = Math.round((width * maxDim) / height);
+            height = maxDim;
+          }
+        }
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        ctx?.drawImage(img, 0, 0, width, height);
+        setFotoPaciente(canvas.toDataURL("image/jpeg", 0.75));
+      };
+      img.src = event.target?.result as string;
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleQuitarFoto = () => {
+    setFotoPaciente("");
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  };
+
+  const agregarAhf = () => {
+    const nombreFinal = ahfSelect === "Otro" ? ahfOtro.trim() : ahfSelect;
+    if (nombreFinal && !ahfItems.some(x => x.nombre.toLowerCase() === nombreFinal.toLowerCase())) {
+      setAhfItems([...ahfItems, { nombre: nombreFinal, valor: "" }]);
+      setAhfSelect("");
+      setAhfOtro("");
+    }
+  };
   const updateAhf = (nombre: string, valor: string) => setAhfItems(ahfItems.map(x => x.nombre === nombre ? {...x, valor} : x));
   
-  const agregarApp = () => { if(appSelect) { setAppItems([...appItems, {nombre: appSelect, valor: ""}]); setAppSelect(""); } };
+  const agregarApp = () => {
+    const nombreFinal = appSelect === "Otro" ? appOtro.trim() : appSelect;
+    if (nombreFinal && !appItems.some(x => x.nombre.toLowerCase() === nombreFinal.toLowerCase())) {
+      setAppItems([...appItems, { nombre: nombreFinal, valor: "" }]);
+      setAppSelect("");
+      setAppOtro("");
+    }
+  };
   const updateApp = (nombre: string, valor: string) => setAppItems(appItems.map(x => x.nombre === nombre ? {...x, valor} : x));
 
-  const agregarEscala = () => { 
-    if(escalaSelect) { 
-      setEscalaItems([...escalaItems, {nombre: escalaSelect, valor: escalaSelect === "EVA" ? "0" : ""}]); 
-      setEscalaSelect(""); 
-    } 
+  const agregarEscala = () => {
+    const nombreFinal = escalaSelect === "Otro" ? escalaOtro.trim() : escalaSelect;
+    if (nombreFinal && !escalaItems.some(x => x.nombre.toLowerCase() === nombreFinal.toLowerCase())) {
+      setEscalaItems([...escalaItems, { nombre: nombreFinal, valor: nombreFinal === "EVA" ? "0" : "" }]);
+      setEscalaSelect("");
+      setEscalaOtro("");
+    }
   };
   const updateEscala = (nombre: string, valor: string) => setEscalaItems(escalaItems.map(x => x.nombre === nombre ? {...x, valor} : x));
 
@@ -117,6 +178,7 @@ export function HistoriaClinicaForm({ paciente, fisioActual, folioSugerido }: { 
 
     const historiaJson = {
       ...data,
+      foto_paciente: fotoPaciente || null,
       antecedentes_familiares: ahfItems,
       antecedentes_personales: appItems,
       escalas_aplicadas: escalaItems,
@@ -189,12 +251,59 @@ export function HistoriaClinicaForm({ paciente, fisioActual, folioSugerido }: { 
       </div>
 
       <div className={printSectionStyle}>
-        <div className="mb-8 bg-umi-blue/5 p-6 rounded-xl border border-umi-blue/10 print:bg-transparent print:p-0 print:border-none print:mb-3">
-          <Label className={`text-umi-blue font-bold uppercase tracking-wider text-sm mb-2 block print:text-[10px] print:mb-0`}>Nombre Completo del Paciente</Label>
-          <Input 
-            name="nombre_completo" required disabled={isGuardado} defaultValue={paciente?.nombre_completo} placeholder="Ej. Ana Pérez Gómez" 
-            className="text-3xl font-black text-zinc-900 border-none bg-transparent shadow-none px-0 h-14 focus-visible:ring-0 placeholder:text-zinc-300 print:text-lg print:font-bold print:text-black print:h-auto print:border-b print:border-zinc-300 print:rounded-none disabled:opacity-100" 
-          />
+        <div className="mb-8 bg-umi-blue/5 p-6 rounded-xl border border-umi-blue/10 print:bg-transparent print:p-0 print:border-none print:mb-3 flex items-center justify-between gap-4">
+          <div className="flex-1 min-w-0">
+            <Label className={`text-umi-blue font-bold uppercase tracking-wider text-sm mb-2 block print:text-[10px] print:mb-0`}>Nombre Completo del Paciente</Label>
+            <Input 
+              name="nombre_completo" required disabled={isGuardado} defaultValue={paciente?.nombre_completo} placeholder="Ej. Ana Pérez Gómez" 
+              className="text-3xl font-black text-zinc-900 border-none bg-transparent shadow-none px-0 h-14 focus-visible:ring-0 placeholder:text-zinc-300 print:text-lg print:font-bold print:text-black print:h-auto print:border-b print:border-zinc-300 print:rounded-none disabled:opacity-100" 
+            />
+          </div>
+
+          {(fotoPaciente || !isGuardado) && (
+            <div className={`shrink-0 ${!fotoPaciente ? "print:hidden" : ""}`}>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handleFotoChange}
+                className="hidden"
+              />
+              {fotoPaciente ? (
+                <div className="relative">
+                  <img
+                    src={fotoPaciente}
+                    alt="Foto del paciente"
+                    onClick={() => !isGuardado && fileInputRef.current?.click()}
+                    className={`w-20 h-20 rounded-xl object-cover border-2 border-white shadow-sm print:w-14 print:h-14 print:rounded-md print:border print:border-zinc-300 print:shadow-none ${!isGuardado ? "cursor-pointer hover:opacity-90" : ""}`}
+                    title={!isGuardado ? "Clic para cambiar foto" : "Foto del paciente"}
+                  />
+                  {!isGuardado && (
+                    <button
+                      type="button"
+                      onClick={handleQuitarFoto}
+                      title="Quitar foto"
+                      className="absolute -top-2 -right-2 bg-red-500 hover:bg-red-600 text-white rounded-full p-1 shadow-md print:hidden"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  )}
+                </div>
+              ) : (
+                !isGuardado && (
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="flex flex-col items-center justify-center w-20 h-20 rounded-xl border-2 border-dashed border-umi-blue/30 bg-white/70 hover:bg-white hover:border-umi-blue text-umi-blue/70 hover:text-umi-blue transition-colors print:hidden"
+                    title="Agregar foto del paciente (opcional)"
+                  >
+                    <Camera className="h-5 w-5 mb-1" />
+                    <span className="text-[10px] font-semibold leading-tight text-center px-1">Foto<br />(opcional)</span>
+                  </button>
+                )
+              )}
+            </div>
+          )}
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-4 print:grid-cols-4 gap-4 print:gap-2">
@@ -230,12 +339,24 @@ export function HistoriaClinicaForm({ paciente, fisioActual, folioSugerido }: { 
         <div className={printSectionStyle}>
           <h2 className="text-lg font-bold text-umi-blue border-b pb-2 mb-4 print:text-xs print:mb-2 print:pb-1">2. Antecedentes Heredofamiliares</h2>
           {!isGuardado && (
-            <div className="flex gap-2 mb-4 print:hidden">
-              <select value={ahfSelect} onChange={e => setAhfSelect(e.target.value)} className="flex-1 rounded-md border border-zinc-200 px-3 py-1 text-sm bg-white">
-                <option value="">Seleccionar padecimiento...</option>
-                {AHF_LIST.filter(i => !ahfItems.some(x => x.nombre === i)).map(i => <option key={i} value={i}>{i}</option>)}
-              </select>
-              <Button type="button" onClick={agregarAhf} variant="outline" size="sm" className="shrink-0"><Plus className="h-4 w-4 mr-1"/> Añadir</Button>
+            <div className="space-y-2 mb-4 print:hidden">
+              <div className="flex gap-2">
+                <select value={ahfSelect} onChange={e => { setAhfSelect(e.target.value); if (e.target.value !== "Otro") setAhfOtro(""); }} className="flex-1 rounded-md border border-zinc-200 px-3 py-1 text-sm bg-white">
+                  <option value="">Seleccionar padecimiento...</option>
+                  {AHF_LIST.filter(i => !ahfItems.some(x => x.nombre === i)).map(i => <option key={i} value={i}>{i}</option>)}
+                  <option value="Otro">Otro (especificar)...</option>
+                </select>
+                <Button type="button" onClick={agregarAhf} variant="outline" size="sm" className="shrink-0"><Plus className="h-4 w-4 mr-1"/> Añadir</Button>
+              </div>
+              {ahfSelect === "Otro" && (
+                <Input
+                  value={ahfOtro}
+                  onChange={e => setAhfOtro(e.target.value)}
+                  onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); agregarAhf(); } }}
+                  placeholder="Especifica el padecimiento y da clic en Añadir..."
+                  className="h-8 text-xs"
+                />
+              )}
             </div>
           )}
           <div className="space-y-2 print:space-y-1">
@@ -252,12 +373,24 @@ export function HistoriaClinicaForm({ paciente, fisioActual, folioSugerido }: { 
         <div className={printSectionStyle}>
           <h2 className="text-lg font-bold text-umi-blue border-b pb-2 mb-4 print:text-xs print:mb-2 print:pb-1">3. Personales Patológicos</h2>
           {!isGuardado && (
-            <div className="flex gap-2 mb-4 print:hidden">
-              <select value={appSelect} onChange={e => setAppSelect(e.target.value)} className="flex-1 rounded-md border border-zinc-200 px-3 py-1 text-sm bg-white">
-                <option value="">Seleccionar padecimiento...</option>
-                {APP_LIST.filter(i => !appItems.some(x => x.nombre === i)).map(i => <option key={i} value={i}>{i}</option>)}
-              </select>
-              <Button type="button" onClick={agregarApp} variant="outline" size="sm" className="shrink-0"><Plus className="h-4 w-4 mr-1"/> Añadir</Button>
+            <div className="space-y-2 mb-4 print:hidden">
+              <div className="flex gap-2">
+                <select value={appSelect} onChange={e => { setAppSelect(e.target.value); if (e.target.value !== "Otro") setAppOtro(""); }} className="flex-1 rounded-md border border-zinc-200 px-3 py-1 text-sm bg-white">
+                  <option value="">Seleccionar padecimiento...</option>
+                  {APP_LIST.filter(i => !appItems.some(x => x.nombre === i)).map(i => <option key={i} value={i}>{i}</option>)}
+                  <option value="Otro">Otro (especificar)...</option>
+                </select>
+                <Button type="button" onClick={agregarApp} variant="outline" size="sm" className="shrink-0"><Plus className="h-4 w-4 mr-1"/> Añadir</Button>
+              </div>
+              {appSelect === "Otro" && (
+                <Input
+                  value={appOtro}
+                  onChange={e => setAppOtro(e.target.value)}
+                  onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); agregarApp(); } }}
+                  placeholder="Especifica el padecimiento y da clic en Añadir..."
+                  className="h-8 text-xs"
+                />
+              )}
             </div>
           )}
           <div className="space-y-2 print:space-y-1">
@@ -328,12 +461,24 @@ export function HistoriaClinicaForm({ paciente, fisioActual, folioSugerido }: { 
 
         <Label className="text-xs text-zinc-500 font-bold block mb-2 print:text-[10px] print:mb-1">Escalas Aplicadas</Label>
         {!isGuardado && (
-          <div className="flex gap-2 mb-4 max-w-md print:hidden">
-            <select value={escalaSelect} onChange={e => setEscalaSelect(e.target.value)} className="flex-1 rounded-md border border-zinc-200 px-3 py-1 text-sm bg-white">
-              <option value="">Añadir escala...</option>
-              {ESCALAS_LIST.filter(i => !escalaItems.some(x => x.nombre === i)).map(i => <option key={i} value={i}>{i}</option>)}
-            </select>
-            <Button type="button" onClick={agregarEscala} variant="outline" size="sm" className="shrink-0"><Plus className="h-4 w-4 mr-1"/> Añadir</Button>
+          <div className="space-y-2 mb-4 max-w-md print:hidden">
+            <div className="flex gap-2">
+              <select value={escalaSelect} onChange={e => { setEscalaSelect(e.target.value); if (e.target.value !== "Otro") setEscalaOtro(""); }} className="flex-1 rounded-md border border-zinc-200 px-3 py-1 text-sm bg-white">
+                <option value="">Añadir escala...</option>
+                {ESCALAS_LIST.filter(i => !escalaItems.some(x => x.nombre === i)).map(i => <option key={i} value={i}>{i}</option>)}
+                <option value="Otro">Otro (especificar)...</option>
+              </select>
+              <Button type="button" onClick={agregarEscala} variant="outline" size="sm" className="shrink-0"><Plus className="h-4 w-4 mr-1"/> Añadir</Button>
+            </div>
+            {escalaSelect === "Otro" && (
+              <Input
+                value={escalaOtro}
+                onChange={e => setEscalaOtro(e.target.value)}
+                onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); agregarEscala(); } }}
+                placeholder="Especifica el nombre de la escala y da clic en Añadir..."
+                className="h-8 text-xs"
+              />
+            )}
           </div>
         )}
         <div className="grid grid-cols-1 md:grid-cols-3 print:grid-cols-3 gap-4 print:gap-2">
