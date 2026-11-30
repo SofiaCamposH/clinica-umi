@@ -32,6 +32,8 @@ export function HistoriaClinicaForm({ paciente, fisioActual, folioSugerido }: { 
   const [isGuardado, setIsGuardado] = useState(false);
 
   const [fotoPaciente, setFotoPaciente] = useState<string>("");
+  const [fechaNacimiento, setFechaNacimiento] = useState<string>("");
+  const [edad, setEdad] = useState<string>("");
 
   const [ahfItems, setAhfItems] = useState<ItemDinamico[]>([]);
   const [appItems, setAppItems] = useState<ItemDinamico[]>([]);
@@ -73,15 +75,41 @@ export function HistoriaClinicaForm({ paciente, fisioActual, folioSugerido }: { 
       setFolioAuto(paciente.folio);
     }
 
+    if (paciente?.edad !== undefined && paciente?.edad !== null) {
+      setEdad(String(paciente.edad));
+    } else if (hc.edad) {
+      setEdad(String(hc.edad));
+    }
+
     if (paciente?.historia_clinica) {
       setAhfItems(hc.antecedentes_familiares || []);
       setAppItems(hc.antecedentes_personales || []);
       setEscalaItems(hc.escalas_aplicadas || []);
       setFotoPaciente(hc.foto_paciente || "");
+      setFechaNacimiento(hc.fecha_nacimiento || "");
       setIsGuardado(true);
       setFisioFirmado(true); 
     }
   }, [paciente]); // Dependencia simplificada
+
+  const handleFechaNacimientoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const nuevaFecha = e.target.value;
+    setFechaNacimiento(nuevaFecha);
+
+    if (!nuevaFecha) return;
+    const [anio, mes, dia] = nuevaFecha.split("-").map(Number);
+    if (!anio || !mes || !dia) return;
+
+    const hoy = new Date();
+    let edadCalculada = hoy.getFullYear() - anio;
+    const diffMes = (hoy.getMonth() + 1) - mes;
+    if (diffMes < 0 || (diffMes === 0 && hoy.getDate() < dia)) {
+      edadCalculada--;
+    }
+    if (edadCalculada >= 0) {
+      setEdad(String(edadCalculada));
+    }
+  };
 
   const handleFotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -178,6 +206,8 @@ export function HistoriaClinicaForm({ paciente, fisioActual, folioSugerido }: { 
 
     const historiaJson = {
       ...data,
+      fecha_nacimiento: fechaNacimiento || null,
+      edad: edad,
       foto_paciente: fotoPaciente || null,
       antecedentes_familiares: ahfItems,
       antecedentes_personales: appItems,
@@ -188,7 +218,13 @@ export function HistoriaClinicaForm({ paciente, fisioActual, folioSugerido }: { 
     };
 
     if (paciente && paciente.id) {
-      const { error } = await supabase.from('pacientes').update({ historia_clinica: historiaJson }).eq('id', paciente.id);
+      const { error } = await supabase
+        .from('pacientes')
+        .update({
+          historia_clinica: historiaJson,
+          ...(edad ? { edad: parseInt(edad, 10) || 0 } : {})
+        })
+        .eq('id', paciente.id);
       if (error) alert("Error al guardar: " + error.message);
       else setIsGuardado(true);
     } else {
@@ -213,7 +249,7 @@ export function HistoriaClinicaForm({ paciente, fisioActual, folioSugerido }: { 
       const { error } = await supabase.from('pacientes').insert([{
         folio: folioSeguro,
         nombre_completo: data.nombre_completo,
-        edad: parseInt(data.edad as string) || 0,
+        edad: parseInt(edad, 10) || 0,
         genero: data.genero,
         telefono: data.telefono,
         estatus_clinico: 'En valoración',
@@ -230,6 +266,10 @@ export function HistoriaClinicaForm({ paciente, fisioActual, folioSugerido }: { 
   };
 
   const handlePrint = () => window.print();
+
+  const fechaNacimientoFormateada = fechaNacimiento
+    ? fechaNacimiento.split("-").reverse().join("/")
+    : "";
 
   const printInputStyle = "print:border-b print:border-x-0 print:border-t-0 print:border-zinc-300 print:bg-transparent print:p-0 print:h-auto print:text-[11px] print:font-medium disabled:opacity-100 print:rounded-none print:text-zinc-900";
   const printLabelStyle = "print:text-[9px] print:text-zinc-500 print:mb-0";
@@ -251,13 +291,30 @@ export function HistoriaClinicaForm({ paciente, fisioActual, folioSugerido }: { 
       </div>
 
       <div className={printSectionStyle}>
-        <div className="mb-8 bg-umi-blue/5 p-6 rounded-xl border border-umi-blue/10 print:bg-transparent print:p-0 print:border-none print:mb-3 flex items-center justify-between gap-4">
-          <div className="flex-1 min-w-0">
-            <Label className={`text-umi-blue font-bold uppercase tracking-wider text-sm mb-2 block print:text-[10px] print:mb-0`}>Nombre Completo del Paciente</Label>
-            <Input 
-              name="nombre_completo" required disabled={isGuardado} defaultValue={paciente?.nombre_completo} placeholder="Ej. Ana Pérez Gómez" 
-              className="text-3xl font-black text-zinc-900 border-none bg-transparent shadow-none px-0 h-14 focus-visible:ring-0 placeholder:text-zinc-300 print:text-lg print:font-bold print:text-black print:h-auto print:border-b print:border-zinc-300 print:rounded-none disabled:opacity-100" 
-            />
+        <div className="mb-8 bg-umi-blue/5 p-6 rounded-xl border border-umi-blue/10 print:bg-transparent print:p-0 print:border-none print:mb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex-1 min-w-0 space-y-3 print:space-y-1">
+            <div>
+              <Label className={`text-umi-blue font-bold uppercase tracking-wider text-sm mb-2 block print:text-[10px] print:mb-0`}>Nombre Completo del Paciente</Label>
+              <Input 
+                name="nombre_completo" required disabled={isGuardado} defaultValue={paciente?.nombre_completo} placeholder="Ej. Ana Pérez Gómez" 
+                className="text-3xl font-black text-zinc-900 border-none bg-transparent shadow-none px-0 h-14 focus-visible:ring-0 placeholder:text-zinc-300 print:text-lg print:font-bold print:text-black print:h-auto print:border-b print:border-zinc-300 print:rounded-none disabled:opacity-100" 
+              />
+            </div>
+
+            <div className="max-w-[220px] print:max-w-[180px]">
+              <Label className={`text-xs font-semibold text-zinc-600 mb-1 block ${printLabelStyle}`}>Fecha de Nacimiento</Label>
+              <Input
+                type="date"
+                name="fecha_nacimiento"
+                disabled={isGuardado}
+                value={fechaNacimiento}
+                onChange={handleFechaNacimientoChange}
+                className="h-9 bg-white text-sm disabled:opacity-100 print:hidden"
+              />
+              <span className="hidden print:block text-[11px] font-medium text-zinc-900 border-b border-zinc-300 min-h-[16px]">
+                {fechaNacimientoFormateada}
+              </span>
+            </div>
           </div>
 
           {(fotoPaciente || !isGuardado) && (
@@ -275,7 +332,7 @@ export function HistoriaClinicaForm({ paciente, fisioActual, folioSugerido }: { 
                     src={fotoPaciente}
                     alt="Foto del paciente"
                     onClick={() => !isGuardado && fileInputRef.current?.click()}
-                    className={`w-20 h-20 rounded-xl object-cover border-2 border-white shadow-sm print:w-14 print:h-14 print:rounded-md print:border print:border-zinc-300 print:shadow-none ${!isGuardado ? "cursor-pointer hover:opacity-90" : ""}`}
+                    className={`w-24 h-24 rounded-xl object-cover border-2 border-white shadow-sm print:w-14 print:h-14 print:rounded-md print:border print:border-zinc-300 print:shadow-none ${!isGuardado ? "cursor-pointer hover:opacity-90" : ""}`}
                     title={!isGuardado ? "Clic para cambiar foto" : "Foto del paciente"}
                   />
                   {!isGuardado && (
@@ -294,7 +351,7 @@ export function HistoriaClinicaForm({ paciente, fisioActual, folioSugerido }: { 
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="flex flex-col items-center justify-center w-20 h-20 rounded-xl border-2 border-dashed border-umi-blue/30 bg-white/70 hover:bg-white hover:border-umi-blue text-umi-blue/70 hover:text-umi-blue transition-colors print:hidden"
+                    className="flex flex-col items-center justify-center w-24 h-24 rounded-xl border-2 border-dashed border-umi-blue/30 bg-white/70 hover:bg-white hover:border-umi-blue text-umi-blue/70 hover:text-umi-blue transition-colors print:hidden"
                     title="Agregar foto del paciente (opcional)"
                   >
                     <Camera className="h-5 w-5 mb-1" />
@@ -309,7 +366,7 @@ export function HistoriaClinicaForm({ paciente, fisioActual, folioSugerido }: { 
         <div className="grid grid-cols-1 md:grid-cols-4 print:grid-cols-4 gap-4 print:gap-2">
           <div className="space-y-2 print:space-y-0"><Label className={printLabelStyle}>Folio</Label><Input readOnly value={folioAuto} className={`bg-zinc-50 font-bold text-umi-blue h-9 ${printInputStyle}`} /></div>
           <div className="space-y-2 print:space-y-0"><Label className={printLabelStyle}>Fecha de Elaboración</Label><Input readOnly value={hc.fecha_elaboracion || fechaHoy} className={`bg-zinc-50 h-9 ${printInputStyle}`} /></div>
-          <div className="space-y-2 print:space-y-0"><Label className={printLabelStyle}>Edad</Label><Input name="edad" disabled={isGuardado} defaultValue={paciente?.edad} className={`h-9 ${printInputStyle}`} /></div>
+          <div className="space-y-2 print:space-y-0"><Label className={printLabelStyle}>Edad</Label><Input name="edad" disabled={isGuardado} value={edad} onChange={e => setEdad(e.target.value)} className={`h-9 ${printInputStyle}`} /></div>
           <div className="space-y-2 print:space-y-0"><Label className={printLabelStyle}>Sexo</Label><Input name="genero" disabled={isGuardado} defaultValue={paciente?.genero} className={`h-9 ${printInputStyle}`} /></div>
 
           <div className="space-y-2 print:space-y-0"><Label className={printLabelStyle}>Ocupación</Label><Input name="ocupacion" disabled={isGuardado} defaultValue={hc.ocupacion} className={`h-9 ${printInputStyle}`} /></div>
